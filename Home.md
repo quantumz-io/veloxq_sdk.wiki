@@ -37,3 +37,4 @@ This docs covers usage from initial setup through job submission and retrieval.
 *   [Accessing Results](results#accessing-results)
     *   [Direct Access via VeloxSampleSet](results#1-direct-access-via-veloxsampleset)
     *   [Downloading the Result File](results#2-downloading-the-result-file)
+*   [PLGrid Integration](plgrid#connect-your-plgrid-account)
