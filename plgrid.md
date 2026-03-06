@@ -14,9 +14,9 @@ PLGrid users with eligible grants can run the VeloxQ Solver on PLGrid infrastruc
 
 ## Example: Submit, store job ID, and resume later
 
-The following example submits a SPIN BQM to the PLGrid backend, saves the returned job ID, then gets the job by ID to check status and fetch the result.
+The following example submits a SPIN BQM to the PLGrid backend, saves the returned job ID, get any job updates and fetch the result.
 
-1.  Submit the job and save it's ID:
+1.  Submit the job and save its ID:
 
 ```python
 from urllib import request
@@ -57,13 +57,23 @@ with open("job_id.txt", "w") as fd:
 ```python
 from veloxq_sdk import Job
 
+# NOTE: Make sure your configuration is set up.
+
+# Read the stored id (or keep using the in-memory value)
+with open("job_id.txt") as fd:
+    job_id = fd.read().strip()
+
 # Recreate the job object from its id
 restored_job = Job.from_id(job_id)
 
-# Check status and wait for completion if not finished
-for update in job.get_job_updates():
-    print("Job Status:", update.status)
-    print("Status Message:", update.status_message)
+# Stream status updates until the job finishes; fields on restored_job update in-place
+for update in restored_job.get_job_updates():
+    print("Job status:", update.status)
+    if update.status_message:
+        print("Message:", update.status_message)
+
+# If you prefer a blocking call without streaming:
+# restored_job.wait_for_completion(refresh=True)  # refresh set to true to update job fields
 
 # Print results
 print(restored_job.result)
