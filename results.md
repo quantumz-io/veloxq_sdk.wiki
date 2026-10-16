@@ -4,6 +4,15 @@
 
 When a job completes, the `job.result` property returns a `VeloxSampleSet` object, which inherits all implementations from dimod's `SampleSet` class. A `SampleSet` object contains the samples and associated data, such as energies, variable values, and per-sample data.
 
+`job.result_available` tells whether the job saved a result. A completed job always has one. A canceled job has one when it was canceled while the solver ran: the samples found up to that point are saved. It is `None` when the platform does not report it, and then only a completed job counts as having a result. Reading `job.result` from a job without a result raises `RuntimeError`. The error message gives the job status and the platform's last status message for the job.
+
+The columns follow the variable order of the submitted model, which is the order of `dimod.BinaryQuadraticModel(biases, couplings)` for the same inputs and `bqm.variables` for a BQM. They are labelled with the model labels as strings, or by column index when the solver writes no labels. Relabel them by position to get the model's own labels back, for example to pass a result as `init_state`:
+
+```python
+result = job.result
+result = result.relabel_variables(dict(zip(result.variables, bqm.variables)), inplace=False)
+```
+
 > **Note:** See [dimod's documentation for `SampleSet`](https://docs.dwavequantum.com/en/latest/ocean/api_ref_dimod/sampleset.html#dimod.SampleSet>) for more information regarding extra usage and features.
 
 ### 1.1 Properties
@@ -30,6 +39,14 @@ When a job completes, the `job.result` property returns a `VeloxSampleSet` objec
 
     ```python
     print(job.result.energy)  # Access the energies
+    ```
+
+*   **`vartype`**: The variable domain of the samples, `dimod.SPIN` for an Ising model and `dimod.BINARY` for a QUBO. It follows the submitted model: an Ising model comes back with -1/+1 states and Ising energies, a QUBO with 0/1 states and QUBO energies. The energies include the model's offset, so for a `dimod.BinaryQuadraticModel` they equal `bqm.energies(job.result.sample)`. See [Variable Domain and Offset](problems-and-files#24-variable-domain-and-offset-ising-and-qubo).
+
+    **Example:**
+
+    ```python
+    print(job.result.vartype)  # Vartype.BINARY for a QUBO
     ```
 
 *   **`info`**: A dictionary containing additional information about the solver's result as a whole. This might include metadata such as timing information or solver-specific data.
@@ -162,8 +179,9 @@ with open("result.hdf5", "wb") as f:
 
 Result files downloaded from PLGrid backends are HDF5 files with a `Spectrum` group containing the sampled solutions and metadata:
 
-*   `Spectrum/energies` (`float32`, shape `(num_samples,)`): energy value for each sample.
-*   `Spectrum/states` (`int8`, shape `(num_samples, num_variables)`): spin states for each sample, using ±1 encoding.
+*   `Spectrum` group attributes `type` (`"Spectrum"`) and `var_type` (`"SPIN"` or `"BINARY"`): the variable domain of the states, the same as the submitted model's. A file without `var_type` holds spins, and `job.result.vartype` is read from this attribute.
+*   `Spectrum/energies` (`float32`, shape `(num_samples,)`): energy value for each sample in the model's domain, including the model's offset.
+*   `Spectrum/states` (`int8`, shape `(num_samples, num_variables)`): states for each sample, using -1/+1 encoding for `SPIN` and 0/1 for `BINARY`.
 *   `Spectrum/L` (`int64`): number of variables in the submitted problem.
 *   `Spectrum/num_batches` (`int64`): number of solver batches executed.
 *   `Spectrum/num_rep` (`int64`): number of repetitions performed.
